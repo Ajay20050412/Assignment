@@ -24,11 +24,18 @@ def capabilities() -> None:
     caps = discover_capabilities()
     reg = DynamicToolRegistry(caps, TOOL_SPECS)
 
-    table = Table(title="Startup Capability Discovery (shutil.which)")
-    table.add_column("Binary")
+    table = Table(title=f"Startup Capability Discovery (platform={caps.os_platform})")
+    table.add_column("Tool / Backend")
     table.add_column("Path / Status")
     for binary, path in caps.binaries.items():
-        table.add_row(binary, path or "[red]MISSING[/red]")
+        if path:
+            table.add_row(binary, f"[green]{path}[/green]")
+        elif caps.windows_cim_available:
+            table.add_row(binary, "[dim]N/A on Windows (handled by Windows CIM)[/dim]")
+        else:
+            table.add_row(binary, "[red]MISSING[/red]")
+    if caps.windows_cim_available:
+        table.add_row("windows_cim (Get-CimInstance)", f"[green]ACTIVE ({caps.powershell_path})[/green]")
     console.print(table)
     console.print(Panel(reg.build_context_notice(), title="Dynamic Tool Registry"))
 
@@ -43,7 +50,7 @@ def ask(
     settings = Settings(ollama_model=model, offline_only=offline)
     agent = HardwareQAAgent(settings=settings)
     result = agent.ask(question)
-    console.print(Panel(result.answer, title=f"Answer [{result.provider}]"))
+    console.print(Panel(result.answer, title=f"Answer ({result.provider})"))
     if result.tools_invoked:
         console.print(f"[dim]Tools invoked: {', '.join(result.tools_invoked)}[/dim]")
 

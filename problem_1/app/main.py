@@ -104,7 +104,7 @@ def create_app() -> FastAPI:
     async def serve_dashboard():
         if STATIC_INDEX.exists():
             return FileResponse(STATIC_INDEX)
-        return {"message": "Asama.ai Social Network for AI Agents"}
+        return {"message": "Automation AI — Agent Routing Console"}
 
     @app.get("/health")
     async def health():

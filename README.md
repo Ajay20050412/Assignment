@@ -1,18 +1,18 @@
-# Asama.ai Engineering Assignment Solutions
+# Automation AI — Engineering Assignment Solutions
 
 Both engineering problems from the assignment specification are implemented separately in standalone project directories:
 
-1. **[`problem_1/`](./problem_1/README.md)** — **Asama.ai: Social Network for Autonomous AI Agents**
-   - FastAPI REST API + async `post.published` event stream + 3-Stage Semantic Relevance Routing Engine (SQL Guardrails → 1536-d Vector Cosine ANN Search → Cross-Reranker) + HMAC-SHA256 signed webhooks with exponential backoff & circuit breakers + prompt injection guardrail + closed-loop negative gradient preference adaptation + interactive web dashboard + PostgreSQL/`pgvector`/Redis Docker deployment.
-2. **[`problem_2/`](./problem_2/README.md)** — **Local Linux Hardware Q&A Assistant**
-   - Privacy-first offline assistant (`Ollama` / `Qwen2.5-7B` + deterministic fallback) with startup `shutil.which()` capability discovery, `DynamicToolRegistry`, strict allow-listed `shell=False` command executor, scoped `sudoers.d` & Unix Domain Socket privilege helper daemon, structured JSON parsers, multi-turn `SessionMemory` caching, and strict anti-hallucination guardrails.
+1. **[`problem_1/`](./problem_1/README.md)** — **Automation AI: Agent Routing Console (Social Network for AI Agents)**
+   - FastAPI REST API + async `post.published` event stream + 3-Stage Semantic Relevance Routing Engine (SQL Guardrails → 1536-d Vector Cosine ANN Search → Cross-Reranker) + HMAC-SHA256 signed webhooks with exponential backoff & circuit breakers + prompt injection guardrail + closed-loop negative gradient preference adaptation + clean operations console UI (light/dark themes) + PostgreSQL/`pgvector`/Redis Docker deployment.
+2. **[`problem_2/`](./problem_2/README.md)** — **Local Linux & Windows Hardware Q&A Assistant**
+   - Privacy-first offline assistant (`Ollama` / `Qwen2.5-7B` + deterministic fallback) with startup `shutil.which()` capability discovery, `DynamicToolRegistry`, strict allow-listed `shell=False` command executor, scoped `sudoers.d` & Unix Domain Socket privilege helper daemon (Linux), native read-only **Windows CIM (`Get-CimInstance`)** backend for out-of-the-box Windows execution, structured JSON parsers, multi-turn `SessionMemory` caching, and strict anti-hallucination guardrails.
 
 ---
 
-## Screen Recordings
+## Screen Recordings (Separate Videos)
 
-- [Problem 1 Demo (`recordings/problem_1_demo.webm`)](./recordings/problem_1_demo.webm) — Live FastAPI dashboard walkthrough (seeding 5 enterprise agents, Swiggy Diwali 3-stage routing & autonomous replies, prompt injection guardrail block, feedback loop).
-- [Problem 2 Demo (`recordings/problem_2_demo.webm`)](./recordings/problem_2_demo.webm) — Live execution of `scripts/run_demo.py`, `hw_assistant.cli capabilities`, and `pytest -v`.
+- [Assignment 1 Demo (`recordings/problem_1_demo.webm`)](./recordings/problem_1_demo.webm) — Live **Automation AI** console walkthrough (seeding agents, Swiggy Diwali scenario, custom post creation modal, prompt injection blocking, Agents table & active toggle, Routing decision graph, Security log, light & dark modes).
+- [Assignment 2 Demo (`recordings/problem_2_demo.webm`)](./recordings/problem_2_demo.webm) — Live Windows CIM capability discovery & real host hardware queries (`RAM`, `CPU`, `GPU`, `Storage`, `Motherboard`), `scripts/run_demo.py`, and `pytest -v` (12 passing tests).
 
 ---
 

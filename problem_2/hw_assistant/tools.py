@@ -15,6 +15,15 @@ from hw_assistant.parsers import (
     parse_nvidia_smi,
     parse_proc_meminfo,
 )
+from hw_assistant.windows_backend import (
+    parse_windows_board,
+    parse_windows_cpu,
+    parse_windows_disks,
+    parse_windows_gpu,
+    parse_windows_memory,
+    parse_windows_overview,
+    run_windows_cim,
+)
 
 
 TOOL_SPECS: list[RegisteredTool] = [
@@ -35,7 +44,7 @@ TOOL_SPECS: list[RegisteredTool] = [
             "required": [],
         },
         required_binaries=("dmidecode",),
-        fallback_interfaces=("/proc/meminfo", "free"),
+        fallback_interfaces=("/proc/meminfo", "free", "windows_cim"),
         requires_privilege_for_full_detail=True,
     ),
     RegisteredTool(
@@ -43,7 +52,7 @@ TOOL_SPECS: list[RegisteredTool] = [
         description="Retrieves CPU architecture, model name, core/thread topology, clocks, and cache.",
         parameters={"type": "object", "properties": {}, "required": []},
         required_binaries=("lscpu",),
-        fallback_interfaces=("/proc/cpuinfo",),
+        fallback_interfaces=("/proc/cpuinfo", "windows_cim"),
     ),
     RegisteredTool(
         name="get_block_devices",
@@ -59,21 +68,21 @@ TOOL_SPECS: list[RegisteredTool] = [
             "required": [],
         },
         required_binaries=("lsblk",),
-        fallback_interfaces=("/sys/block",),
+        fallback_interfaces=("/sys/block", "windows_cim"),
     ),
     RegisteredTool(
         name="get_gpu_info",
         description="Retrieves GPU / display controller details via lspci and nvidia-smi (if present).",
         parameters={"type": "object", "properties": {}, "required": []},
         required_binaries=("lspci",),
-        fallback_interfaces=("nvidia-smi",),
+        fallback_interfaces=("nvidia-smi", "windows_cim"),
     ),
     RegisteredTool(
         name="get_system_board_info",
         description="Retrieves motherboard vendor, model, and BIOS information.",
         parameters={"type": "object", "properties": {}, "required": []},
         required_binaries=("dmidecode",),
-        fallback_interfaces=("/sys/class/dmi/id",),
+        fallback_interfaces=("/sys/class/dmi/id", "windows_cim"),
         requires_privilege_for_full_detail=True,
     ),
     RegisteredTool(
@@ -81,6 +90,7 @@ TOOL_SPECS: list[RegisteredTool] = [
         description="Retrieves concise overall Linux system summary via inxi.",
         parameters={"type": "object", "properties": {}, "required": []},
         required_binaries=("inxi",),
+        fallback_interfaces=("windows_cim",),
     ),
 ]
 
@@ -113,8 +123,27 @@ class ToolDispatcher:
 
         raise ValueError(f"Unsupported tool: {tool_name}")
 
+    def _run_win_fallback(self, query_id: str) -> str | None:
+        caps = self.registry.capabilities
+        if not (caps.windows_cim_available and caps.powershell_path):
+            return None
+        res = run_windows_cim(query_id, caps.powershell_path, timeout=self.executor.settings.command_timeout_seconds)
+        return res.stdout if res.ok and res.stdout.strip() else None
+
     def _get_memory_topology(self, include_empty_slots: bool = True) -> dict[str, Any]:
         caps = self.registry.capabilities
+        if not caps.has_binary("dmidecode") and caps.windows_cim_available:
+            win_out = self._run_win_fallback("win_memory")
+            if win_out:
+                return {
+                    "tool": "get_memory_topology",
+                    "partial_data": False,
+                    "privilege_strategy": "windows_cim",
+                    "missing_tools": [],
+                    "limitations": [],
+                    "data": parse_windows_memory(win_out, include_empty_slots=include_empty_slots),
+                }
+
         summary: dict[str, Any] = {}
         missing_tools: list[str] = []
         limitations: list[str] = []
@@ -186,6 +215,16 @@ class ToolDispatcher:
                     "data": parse_lscpu(res.stdout),
                 }
 
+        win_out = self._run_win_fallback("win_cpu")
+        if win_out:
+            return {
+                "tool": "get_cpu_info",
+                "partial_data": False,
+                "privilege_strategy": "windows_cim",
+                "missing_tools": [],
+                "data": parse_windows_cpu(win_out),
+            }
+
         cpuinfo = self.executor.read_kernel_interface("/proc/cpuinfo")
         if cpuinfo:
             models = [l.split(":", 1)[1].strip() for l in cpuinfo.splitlines() if l.startswith("model name")]
@@ -216,6 +255,16 @@ class ToolDispatcher:
                     "missing_tools": [],
                     "data": parse_lsblk(res.stdout),
                 }
+
+        win_out = self._run_win_fallback("win_disks")
+        if win_out:
+            return {
+                "tool": "get_block_devices",
+                "partial_data": False,
+                "privilege_strategy": "windows_cim",
+                "missing_tools": [],
+                "data": parse_windows_disks(win_out, device_name=device_name),
+            }
         return {
             "tool": "get_block_devices",
             "partial_data": True,
@@ -241,6 +290,17 @@ class ToolDispatcher:
             if nv_res.ok:
                 nvidia_details = parse_nvidia_smi(nv_res.stdout)
 
+        if not controllers and not nvidia_details and caps.windows_cim_available:
+            win_out = self._run_win_fallback("win_gpu")
+            if win_out:
+                return {
+                    "tool": "get_gpu_info",
+                    "partial_data": False,
+                    "privilege_strategy": "windows_cim",
+                    "missing_tools": [],
+                    "data": parse_windows_gpu(win_out),
+                }
+
         return {
             "tool": "get_gpu_info",
             "partial_data": bool(missing and not nvidia_details),
@@ -262,6 +322,16 @@ class ToolDispatcher:
                     "missing_tools": [],
                     "data": parse_dmidecode_baseboard(res.stdout),
                 }
+
+        win_out = self._run_win_fallback("win_board")
+        if win_out:
+            return {
+                "tool": "get_system_board_info",
+                "partial_data": False,
+                "privilege_strategy": "windows_cim",
+                "missing_tools": [],
+                "data": parse_windows_board(win_out),
+            }
 
         # Non-root /sys/class/dmi/id fallback
         vendor = self.executor.read_kernel_interface("/sys/class/dmi/id/board_vendor")
@@ -296,6 +366,16 @@ class ToolDispatcher:
                     "missing_tools": [],
                     "data": parse_inxi(res.stdout),
                 }
+
+        win_out = self._run_win_fallback("win_overview")
+        if win_out:
+            return {
+                "tool": "get_hardware_overview",
+                "partial_data": False,
+                "privilege_strategy": "windows_cim",
+                "missing_tools": [],
+                "data": parse_windows_overview(win_out),
+            }
         return {
             "tool": "get_hardware_overview",
             "partial_data": True,

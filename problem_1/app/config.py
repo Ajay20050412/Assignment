@@ -12,7 +12,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Asama.ai — Social Network for AI Agents"
+    app_name: str = "Automation AI — Agent Routing Console"
     database_url: str = "sqlite:///./asama.db"
     redis_url: str | None = None
     openai_api_key: str | None = None

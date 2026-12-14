@@ -26,5 +26,5 @@ class Settings(BaseSettings):
 
     privilege_mode: Literal["auto", "sudo", "daemon", "unprivileged"] = "auto"
     daemon_socket_path: str = "/run/hw-assistant/daemon.sock"
-    command_timeout_seconds: float = 5.0
+    command_timeout_seconds: float = 10.0
     max_tool_iterations: int = 4

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 import os
+import platform
 import shutil
 from typing import Any, Callable
 
@@ -33,6 +34,9 @@ class CapabilityReport:
     binaries: dict[str, str | None] = field(default_factory=dict)
     readable_paths: dict[str, bool] = field(default_factory=dict)
     is_root: bool = False
+    os_platform: str = "linux"
+    windows_cim_available: bool = False
+    powershell_path: str | None = None
 
     def has_binary(self, name: str) -> bool:
         return bool(self.binaries.get(name))
@@ -42,6 +46,8 @@ class CapabilityReport:
 
     def summary_dict(self) -> dict[str, Any]:
         return {
+            "os_platform": self.os_platform,
+            "windows_cim_available": self.windows_cim_available,
             "is_root": self.is_root,
             "available_binaries": {k: v for k, v in self.binaries.items() if v},
             "missing_binaries": self.missing_binaries(),
@@ -53,9 +59,14 @@ def discover_capabilities(
     which_fn: Callable[[str], str | None] = shutil.which,
     path_exists_fn: Callable[[str], bool] = os.path.exists,
     is_root: bool | None = None,
+    platform_name: str | None = None,
 ) -> CapabilityReport:
     """
     Run fast startup capability discovery via `shutil.which()` and sysfs/procfs checks.
+
+    On real Windows hosts (when `which_fn` is the default `shutil.which` or `platform_name='windows'`),
+    also enables the read-only allow-listed Windows CIM backend (`Get-CimInstance`) so hardware
+    inspection works natively without Linux binaries.
     """
     if is_root is None:
         geteuid = getattr(os, "geteuid", None)
@@ -63,10 +74,21 @@ def discover_capabilities(
 
     binaries = {name: which_fn(name) for name in DISCOVERED_BINARIES}
     readable_paths = {path: bool(path_exists_fn(path)) for path in UNPRIVILEGED_SYSFS_PATHS}
+
+    detected_platform = (platform_name or platform.system()).lower()
+    enable_win_probe = (platform_name == "windows") or (
+        platform_name is None and which_fn is shutil.which and detected_platform == "windows"
+    )
+    ps_path = (which_fn("powershell.exe") or which_fn("powershell")) if enable_win_probe else None
+    win_cim = bool(enable_win_probe and ps_path)
+
     return CapabilityReport(
         binaries=binaries,
         readable_paths=readable_paths,
         is_root=is_root,
+        os_platform=detected_platform,
+        windows_cim_available=win_cim,
+        powershell_path=ps_path,
     )
 
 
@@ -107,11 +129,13 @@ class DynamicToolRegistry:
 
         for spec in tool_specs:
             has_primary = all(capabilities.has_binary(b) for b in spec.required_binaries)
+            has_win_cim = capabilities.windows_cim_available and "windows_cim" in spec.fallback_interfaces
             has_fallback = any(
                 capabilities.readable_paths.get(p, False) or capabilities.has_binary(p)
                 for p in spec.fallback_interfaces
+                if p != "windows_cim"
             )
-            if has_primary:
+            if has_primary or has_win_cim:
                 self.available_tools[spec.name] = spec
             elif has_fallback:
                 # Register with explicit degradation notice when e.g. dmidecode is absent
@@ -136,6 +160,10 @@ class DynamicToolRegistry:
             "Available registered tools: "
             + (", ".join(sorted(self.available_tools)) or "none"),
         ]
+        if self.capabilities.windows_cim_available:
+            lines.append(
+                "Backend: Windows CIM (allow-listed read-only Get-CimInstance queries via shell=False)."
+            )
         if self.unavailable_tools:
             details = [
                 f"{name} (missing: {', '.join(bins)})"
@@ -149,7 +177,7 @@ class DynamicToolRegistry:
                 "Degraded tools: "
                 + "; ".join(f"{name}: {msg}" for name, msg in sorted(self.degraded_tools.items()))
             )
-        if not self.capabilities.has_binary("dmidecode"):
+        if not self.capabilities.has_binary("dmidecode") and not self.capabilities.windows_cim_available:
             lines.append(
                 "Note: `dmidecode` is NOT installed on this system. Do not attempt to invoke dmidecode; "
                 "physical RAM slot count and maximum motherboard RAM capacity may be unavailable."

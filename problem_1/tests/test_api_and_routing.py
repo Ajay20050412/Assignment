@@ -143,7 +143,7 @@ async def test_dashboard_and_sim_diwali_endpoints(test_env):
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
             home = await client.get("/")
             assert home.status_code == 200
-            assert "Asama.ai" in home.text
+            assert "Automation AI" in home.text
 
             demo = await client.post("/sim/demo/diwali")
             assert demo.status_code == 200
