@@ -1,0 +1,19 @@
+[Unit]
+Description=Asama Local Linux Hardware Assistant Privileged DMI Helper Daemon
+After=local-fs.target
+
+[Service]
+Type=simple
+User=root
+Group=hwassistant
+ExecStart=/usr/bin/python3 -m hw_assistant.privilege_daemon --socket /run/hw-assistant/daemon.sock
+RuntimeDirectory=hw-assistant
+RuntimeDirectoryMode=0750
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=false
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_DAC_READ_SEARCH
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+# Strategy A: Scoped Sudoers Rule for Local Linux Hardware Q&A Assistant
+# Install to /etc/sudoers.d/hw-assistant with mode 0440 (visudo -cf /etc/sudoers.d/hw-assistant)
+# Grants passwordless execution ONLY for read-only dmidecode BIOS/DMI inspection flags.
+
+Cmnd_Alias HW_ASSISTANT_DMI = /usr/sbin/dmidecode -t memory, /usr/sbin/dmidecode -t baseboard, /usr/sbin/dmidecode -t bios, /usr/sbin/dmidecode -t system
+
+%hwassistant ALL=(root) NOPASSWD: HW_ASSISTANT_DMI
